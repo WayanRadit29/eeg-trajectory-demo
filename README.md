@@ -21,6 +21,8 @@ Milestone 1A adds provisional data contracts, GUI-independent dataclasses and pr
 
 - [Bundle data contract](docs/data-contract.md) covers manifest fields, NPZ arrays, model signatures, and unresolved research assumptions.
 - [Module interface contract](docs/interface-contract.md) covers decoder, playback, panel and scene inputs, and synchronization rules.
+- [Repository ownership](docs/ownership.md) maps current and planned files to their primary owners and records the Git workflow.
+- [Jonathan's onboarding guide](docs/onboarding-jonathan.md) covers setup and the first UI assignment using dummy data.
 - [Research integration checklist](docs/research-integration-checklist.md) records specification targets, provisional choices, and decisions requiring confirmation.
 
 ### Planned architecture
