@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Desktop demo for EEG-based 3D wrist trajectory decoding"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
-dependencies = []
+dependencies = ["numpy>=1.26.4,<3"]
 
 [project.scripts]
 trajdemo = "trajdemo.app:main"

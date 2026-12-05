@@ -13,9 +13,15 @@ A desktop research demo for continuous 3D wrist trajectory decoding from recorde
 
 A bundle will carry a manifest, preprocessed trial arrays, precomputed predictions for replay, and any exported model files. The desktop app will use the bundle as its data source. The manifest and trial schema are still proposals to be agreed with the research team.
 
-## Phase 0 status
+## Implementation status
 
 The Python package, placeholder command, pytest configuration, and smoke tests are available. Bundle loading, EEG playback, inference, and desktop visualization are planned. The scaffold runs independently of a research model or demo bundle.
+
+Milestone 1A adds provisional data contracts, GUI-independent dataclasses and protocols, and contract tests using NumPy. The definitions describe interfaces and array layouts without runtime bundle validation. Human and research-team review is pending.
+
+- [Bundle data contract](docs/data-contract.md) covers manifest fields, NPZ arrays, model signatures, and unresolved research assumptions.
+- [Module interface contract](docs/interface-contract.md) covers decoder, playback, panel and scene inputs, and synchronization rules.
+- [Research integration checklist](docs/research-integration-checklist.md) records specification targets, provisional choices, and decisions requiring confirmation.
 
 ### Planned architecture
 
