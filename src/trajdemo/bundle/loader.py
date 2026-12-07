@@ -121,8 +121,22 @@ def _model(root: Path, entry: object) -> ModelMetadata:
         raw[key] = MappingProxyType(_text_map(raw[key], key))
     model = ModelMetadata(**raw)
     _require(_label(model.label) and _label(model.trained_fold), "model label and trained_fold are required")
-    _require(model.format == "onnx" and model.causality in ("patch", "sample"),
-             "model must declare ONNX format and patch or sample causality")
+    _require(model.causality in ("patch", "sample"), "invalid causality declaration")
+    if model.format == "replay":
+        _require(model.file is None and model.state_init is None and model.state_init_mode == "zeros"
+                 and not any((model.inputs, model.outputs, model.input_dtypes, model.output_dtypes,
+                              model.input_bindings, model.state_map)),
+                 "replay-only models cannot declare executable tensors or files")
+        roles = model.output_bindings
+        _require("pred_xyz" in roles and roles.keys() <= {"pred_xyz", "sigma_xyz", "phase"}
+                 and all(role == name for role, name in roles.items()),
+                 "invalid replay-only output roles")
+        if model.source_checkpoint is not None:
+            _require(model.source_checkpoint == f"models/loso_{model.trained_fold}.pt",
+                     "source_checkpoint does not match the held-out fold")
+        return model
+    _require(model.format == "onnx" and model.source_checkpoint is None,
+             "invalid executable model format or source_checkpoint")
     _path(root, model.file, ".onnx")
     _signature(model.inputs, model.input_dtypes, model.input_bindings, INPUT_SHAPES,
                INPUT_SHAPES.keys(), "inputs")
@@ -181,11 +195,23 @@ def _manifest(root: Path, raw: object) -> BundleMetadata:
         _require(type(raw[key]) is type(expected) and raw[key] == expected,
                  f"{key}: expected {expected!r}, got {raw[key]!r}")
     synthetic, commit = raw.get("synthetic", False), raw["created_from_commit"]
-    _require(type(synthetic) is bool and isinstance(commit, str)
-             and (commit == "synthetic" if synthetic else bool(re.fullmatch(r"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}", commit))),
-             "created_from_commit must be a full Git SHA or 'synthetic' with synthetic=true")
+    digest = raw.get("source_archive_sha256")
+    if digest is not None:
+        _require(not synthetic and isinstance(digest, str) and re.fullmatch(r"[0-9a-f]{64}", digest),
+                 "source_archive_sha256 must identify a research ZIP")
+    _require(type(synthetic) is bool and
+             (commit == "synthetic" if synthetic else
+              (commit is None and digest is not None) or
+              (isinstance(commit, str) and re.fullmatch(r"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}", commit))),
+             "created_from_commit must identify a Git SHA, synthetic fixture, or hashed research archive")
+    history = raw.get("source_history_samples")
+    if history is not None:
+        _require(digest is not None and type(history) is int
+                 and history == (HISTORY_PATCHES - 1) * PATCH_SAMPLES,
+                 "source_history_samples must describe nine preceding patches plus one active patch")
+    phase_classes = 0 if history is not None and raw["phase_classes"] == [] else 5
     for key, count in (("channels", EEG_CHANNELS), ("ocular_channels", OCULAR_CHANNELS),
-                       ("events", None), ("phase_classes", 5)):
+                       ("events", None), ("phase_classes", phase_classes)):
         raw[key] = _labels(raw[key], key, count)
     _require(raw["ocular_channels"] == ("VEOG", "HEOG"), "ocular_channels must be VEOG, HEOG")
     _require("..." not in raw["channels"], "channels must provide actual names")
@@ -198,6 +224,13 @@ def _manifest(root: Path, raw: object) -> BundleMetadata:
     _require({"x", "y", "z"} <= raw["axes"].keys(), "axes must define x, y, z")
     raw["trials"] = _entries(root, raw["trials"], "trials", _trial)
     raw["models"] = _entries(root, raw["models"], "models", _model)
+    for trial in raw["trials"]:
+        offset = trial.source_input_offset
+        _require((offset is None if history is None else
+                  type(offset) is int and offset >= 0 and offset % PATCH_SAMPLES == 0),
+                 f"{trial.id}: invalid source_input_offset")
+    _require(history is None or all(model.format == "replay" for model in raw["models"]),
+             "cropped source history is supported only for replay")
     return BundleMetadata(**raw)
 
 
@@ -262,19 +295,35 @@ def _replay(archive, model, trial, total, patches, consumed):
     _prediction_rows(pred, valid, pred_key)
     consumed.update((pred_key, valid_key))
     auxiliary = {}
-    for role, (prefix, field) in REPLAY_FIELDS.items():
+    replay_fields = REPLAY_FIELDS
+    if model.format == "replay":
+        replay_fields = {"sigma_xyz": REPLAY_FIELDS["log_var"], "phase": REPLAY_FIELDS["phase"]}
+    for role, (prefix, field) in replay_fields.items():
         if role not in model.output_bindings:
             continue
         key = f"{prefix}_{model.id}"
         if field == "sigma_xyz":
             array = _array(archive, key, np.float32, (total, 3))
-            _prediction_rows(array, valid, key)
-            _require((array[valid] >= 0).all(), f"{key}: sigma must be nonnegative")
+            sigma_valid = valid
+            if model.format == "replay":
+                sigma_valid = valid & ~np.isnan(array).all(axis=1)
+            _prediction_rows(array, sigma_valid, key)
+            _require((array[sigma_valid] >= 0).all(), f"{key}: sigma must be nonnegative")
         else:
             array = _auxiliary(archive, key, field, patches)
         _require(key not in consumed, f"{key}: ambiguous replay key")
         consumed.add(key)
         auxiliary[field] = array
+    if model.format == "replay" and "phase" in model.output_bindings:
+        key = f"sample_phase_{model.id}"
+        phase = _array(archive, key, np.float32, (total,))
+        observed = phase[~np.isnan(phase)]
+        _require(np.isnan(phase[~valid]).all() and ((0 <= observed) & (observed <= 1)).all()
+                 and (np.diff(observed) >= 0).all(), f"{key}: invalid continuous phase")
+        _require(np.array_equal(phase[PATCH_SAMPLES - 1:patches * PATCH_SAMPLES:PATCH_SAMPLES],
+                                auxiliary["phase"], equal_nan=True), f"{key}: patch-end phase mismatch")
+        consumed.add(key)
+        auxiliary["sample_phase"] = phase
     return PrecomputedOutput(pred_xyz=pred, valid=valid, **auxiliary)
 
 
@@ -292,7 +341,10 @@ def _trial_data(archive: NpzFile, manifest: BundleMetadata, trial: TrialMetadata
     bounds = {key: int(_array(archive, key, np.int64, ()).item())
               for key in ("warmup_end", "score_start", "score_end")}
     warmup, start, end = (bounds[key] for key in ("warmup_end", "score_start", "score_end"))
-    _require(warmup == manifest.history_patches * manifest.patch_samples
+    expected_warmup = manifest.history_patches * manifest.patch_samples
+    if manifest.source_history_samples is not None:
+        expected_warmup = max(0, manifest.source_history_samples - trial.source_input_offset)
+    _require(warmup == expected_warmup
              and 0 <= warmup <= start < end <= patches * manifest.patch_samples,
              "warmup_end / score_start / score_end: invalid history or scoring interval")
     _require("onset" in indices and "hand_stop" in indices

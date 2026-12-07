@@ -35,6 +35,7 @@ class TrialMetadata:
     weight_g: int
     fold_test_subject: str
     tag: str | None = None
+    source_input_offset: int | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -47,8 +48,8 @@ class ModelMetadata:
 
     id: str
     label: str
-    format: Literal["onnx"]
-    file: str
+    format: Literal["onnx", "replay"]
+    file: str | None
     inputs: Mapping[str, TensorShape]
     outputs: Mapping[str, TensorShape]
     input_dtypes: Mapping[str, str]
@@ -60,6 +61,7 @@ class ModelMetadata:
     state_init: str | None
     trained_fold: str
     causality: Literal["patch", "sample"]
+    source_checkpoint: str | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -67,7 +69,7 @@ class BundleMetadata:
     """Manifest metadata in array-axis order. Research must confirm channels and axes."""
 
     bundle_version: str
-    created_from_commit: str
+    created_from_commit: str | None
     fs: int
     patch_samples: int
     history_patches: int
@@ -80,6 +82,8 @@ class BundleMetadata:
     trials: tuple[TrialMetadata, ...]
     models: tuple[ModelMetadata, ...]
     synthetic: bool = False
+    source_archive_sha256: str | None = None
+    source_history_samples: int | None = None
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -106,6 +110,7 @@ class PrecomputedOutput:
     phase_class_probs: FloatArray | None = None
     mixture_weights: FloatArray | None = None
     amplitude: FloatArray | None = None
+    sample_phase: FloatArray | None = None
 
 
 @dataclass(frozen=True, kw_only=True)

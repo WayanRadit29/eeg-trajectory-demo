@@ -64,7 +64,7 @@ class ReplayPayloadAdapter:
             if output.valid[-1]:
                 sample = int(output.t_index[-1])
                 prediction = output.pred_xyz[-1]
-                sigma = None if output.sigma_xyz is None else output.sigma_xyz[-1]
+                sigma = None if output.sigma_xyz is None else _available(output.sigma_xyz[-1])
                 phase = _available(output.phase)
                 probabilities = _available(output.phase_class_probs)
         return SceneFrame(
@@ -91,5 +91,6 @@ def _panel_output(output: StepOutput) -> StepOutput:
         phase_class_probs=_available(output.phase_class_probs),
         mixture_weights=_available(output.mixture_weights),
         amplitude=_available(output.amplitude),
-        sigma_xyz=output.sigma_xyz if output.valid.any() else None,
+        sigma_xyz=(output.sigma_xyz if output.sigma_xyz is not None
+                   and np.isfinite(output.sigma_xyz).any() else None),
     )

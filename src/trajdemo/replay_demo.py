@@ -11,11 +11,14 @@ from trajdemo.ui.replay_payloads import ReplayPayloadAdapter
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bundle", type=Path)
+    parser.add_argument("--trial", help="trial ID (defaults to the first trial)")
+    parser.add_argument("--model", help="model ID (defaults to the first available model)")
     args = parser.parse_args()
     loader = BundleLoader()
     metadata = loader.load_manifest(args.bundle)
-    trial = loader.load_trial(metadata.trials[0].id)
-    model = next((model for model in metadata.models if model.id in trial.predictions), None)
+    trial = loader.load_trial(args.trial or metadata.trials[0].id)
+    model = next((model for model in metadata.models if model.id in trial.predictions
+                  and (args.model is None or model.id == args.model)), None)
     if model is None:
         parser.exit(1, f"Replay is unavailable for trial {trial.meta.id!r}\n")
 
