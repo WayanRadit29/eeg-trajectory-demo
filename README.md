@@ -15,7 +15,10 @@ A bundle will carry a manifest, preprocessed trial arrays, precomputed predictio
 
 ## Implementation status
 
-The Python package, placeholder command, pytest configuration, and smoke tests are available. Bundle loading, EEG playback, inference, and desktop visualization are planned. The scaffold runs independently of a research model or demo bundle.
+The replay core can generate and load a synthetic bundle, play it, and supply
+synchronized visualization payloads. The regular desktop entry point remains a
+placeholder. Live ONNX inference and desktop rendering are planned.
+[Run the headless replay example](sample_bundle/README.md).
 
 Milestone 1A adds provisional data contracts, GUI-independent dataclasses and protocols, and contract tests using NumPy. The definitions describe interfaces and array layouts without runtime bundle validation. Human and research-team review is pending.
 
