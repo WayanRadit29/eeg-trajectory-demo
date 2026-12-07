@@ -18,9 +18,11 @@ A bundle will carry a manifest, preprocessed trial arrays, precomputed predictio
 The replay core can generate and load a synthetic bundle, play it, and supply
 synchronized visualization payloads. A PySide6 desktop window now loads a bundle
 through the existing core and renders the EEG traces, synchronized 3D
-hand-movement points, transport controls, and a minimal state panel. The `trajdemo`
+hand-movement points, transport controls, and a minimal state panel. A two-link
+robot arm scene with inverse kinematics is integrated, selectable alongside the
+point scene; the drone swarm is planned. The `trajdemo`
 command remains the Phase 0 placeholder; launch the UI with the module below.
-Live ONNX inference and richer scenes (robot arm, IK, drone swarm) are planned.
+Live ONNX inference is planned.
 [Run the headless replay example](sample_bundle/README.md).
 
 Milestone 1A adds provisional data contracts, GUI-independent dataclasses and protocols, and contract tests using NumPy. The definitions describe interfaces and array layouts without runtime bundle validation. Human and research-team review is pending.

@@ -22,6 +22,7 @@ from trajdemo.bundle.loader import BundleError, BundleLoader
 from trajdemo.bundle.schema import BundleMetadata, ModelMetadata, TrialData
 from trajdemo.playback.controller import PlaybackController
 from trajdemo.scene.point_scene import PointScene3D
+from trajdemo.scene.robot_arm import RobotArmScene
 from trajdemo.ui.eeg_panel import EEGPanel
 from trajdemo.ui.replay_payloads import ReplayPayloadAdapter
 from trajdemo.ui.state_panel import StatePanel
@@ -50,17 +51,21 @@ class MainWindow(QMainWindow):
         self.transport = TransportBar()
         self.eeg_panel = EEGPanel()
         self.state_panel = StatePanel()
-        self.scene = PointScene3D()
+        self._scenes = {
+            "robot_arm": RobotArmScene(),
+            "drone_swarm": PointScene3D(),
+        }
+        self.scene = self._scenes["robot_arm"]
         self.scene.widget.setObjectName("scene_view")
 
-        splitter = QSplitter(Qt.Orientation.Horizontal)
-        splitter.addWidget(self.eeg_panel.widget)
-        splitter.addWidget(self.scene.widget)
+        self._splitter = QSplitter(Qt.Orientation.Horizontal)
+        self._splitter.addWidget(self.eeg_panel.widget)
+        self._splitter.addWidget(self.scene.widget)
 
         central = QWidget()
         layout = QVBoxLayout(central)
         layout.addWidget(self.transport.widget)
-        layout.addWidget(splitter, stretch=1)
+        layout.addWidget(self._splitter, stretch=1)
         layout.addWidget(self.state_panel.widget)
         self.setCentralWidget(central)
         self.statusBar().addWidget(QLabel("ready"))
@@ -183,8 +188,20 @@ class MainWindow(QMainWindow):
             self.statusBar().showMessage(f"mode {mode!r} is not available", 3000)
 
     def _on_scene(self, scene: str) -> None:
-        # Milestone 1 uses one point scene for both selections.
-        self.statusBar().showMessage(f"scene {scene!r}", 3000)
+        target = self._scenes.get(scene)
+        if target is None:
+            self.statusBar().showMessage(f"unknown scene {scene!r}", 3000)
+            return
+        if target is not self.scene:
+            self._set_scene(scene)
+
+    def _set_scene(self, name: str) -> None:
+        scene = self._scenes[name]
+        index = self._splitter.indexOf(self.scene.widget)
+        self._splitter.replaceWidget(index, scene.widget)
+        scene.widget.setObjectName("scene_view")
+        self.scene = scene
+        self._refresh()
 
     # -- render loop --------------------------------------------------------
 
