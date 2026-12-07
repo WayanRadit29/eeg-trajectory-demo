@@ -23,17 +23,23 @@ class EEGPanel(QObject):
         self.widget = QWidget()
         self.widget.setObjectName("eeg_panel")
         self._plot = pg.PlotWidget()
-        self._plot.setBackground("w")
-        self._plot.showGrid(x=True, y=True, alpha=0.2)
+        self._plot.setBackground((18, 20, 26))
+        self._plot.showGrid(x=True, y=True, alpha=0.3)
         self._plot.setLabel("bottom", "time", units="s")
         self._plot.setLabel("left", "channels (uV, stacked)")
+        self._plot.setMouseEnabled(x=False, y=False)
+        axis_pen = pg.mkPen((130, 145, 165))
+        for name in ("bottom", "left"):
+            axis = self._plot.getAxis(name)
+            axis.setPen(axis_pen)
+            axis.setTextPen(pg.mkPen((200, 210, 225)))
 
         layout = QVBoxLayout(self.widget)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self._plot)
 
-        self._cursor = pg.InfiniteLine(angle=90, movable=False, pen=pg.mkPen("k", width=1))
-        self._region = pg.LinearRegionItem(brush=pg.mkBrush(0, 120, 255, 40), movable=False)
+        self._cursor = pg.InfiniteLine(angle=90, movable=False, pen=pg.mkPen((230, 235, 245), width=1))
+        self._region = pg.LinearRegionItem(brush=pg.mkBrush(80, 160, 255, 55), movable=False)
         self._region.setZValue(-10)
 
     def update(self, frame: EEGFrame) -> None:
@@ -57,15 +63,18 @@ class EEGPanel(QObject):
         ticks = []
         for index in range(rows):
             offset = (rows - 1 - index) * CHANNEL_SPACING_UV
-            plot.plot(time, data[index] + offset, pen=pg.mkPen(width=1))
+            plot.plot(time, data[index] + offset, pen=pg.mkPen((150, 205, 255), width=1))
             ticks.append((offset, frame.channels[index]))
         plot.getAxis("left").setTicks([ticks])
 
-        for event in frame.events:
+        for position, event in enumerate(frame.events):
+            # Stagger labels so markers close in time do not overprint each other.
+            label_position = 0.95 - 0.13 * (position % 5)
             marker = pg.InfiniteLine(
                 pos=event.sample / frame.fs, angle=90,
-                pen=pg.mkPen((200, 0, 0), width=1, style=Qt.PenStyle.DashLine),
-                label=event.name, labelOpts={"position": 0.95, "color": (200, 0, 0)},
+                pen=pg.mkPen((255, 90, 90), width=1, style=Qt.PenStyle.DashLine),
+                label=event.name,
+                labelOpts={"position": label_position, "color": (255, 120, 120)},
             )
             plot.addItem(marker, ignoreBounds=True)
 

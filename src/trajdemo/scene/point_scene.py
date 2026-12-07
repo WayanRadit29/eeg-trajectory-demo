@@ -10,9 +10,7 @@ import pyqtgraph.opengl as gl
 
 from trajdemo.bundle.schema import EventMarker, FloatArray
 from trajdemo.scene.base import SceneFrame
-
-TRUE_COLOR = (0.10, 0.70, 0.20, 1.0)
-PRED_COLOR = (1.00, 0.50, 0.00, 1.0)
+from trajdemo.scene.palette import BACKGROUND, PRED_COLOR, TRUE_COLOR
 
 
 class PointScene3D:
@@ -29,7 +27,7 @@ class PointScene3D:
         self._last_sample: int | None = None
 
         self.widget = gl.GLViewWidget()
-        self.widget.setBackgroundColor((20, 20, 25))
+        self.widget.setBackgroundColor(BACKGROUND)
         self.widget.setCameraPosition(distance=0.6, elevation=25, azimuth=-60)
         grid = gl.GLGridItem()
         grid.setSize(x=0.5, y=0.5)
