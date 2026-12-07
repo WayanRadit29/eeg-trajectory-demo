@@ -16,8 +16,11 @@ A bundle will carry a manifest, preprocessed trial arrays, precomputed predictio
 ## Implementation status
 
 The replay core can generate and load a synthetic bundle, play it, and supply
-synchronized visualization payloads. The regular desktop entry point remains a
-placeholder. Live ONNX inference and desktop rendering are planned.
+synchronized visualization payloads. A PySide6 desktop window now loads a bundle
+through the existing core and renders the EEG traces, synchronized 3D
+hand-movement points, transport controls, and a minimal state panel. The `trajdemo`
+command remains the Phase 0 placeholder; launch the UI with the module below.
+Live ONNX inference and richer scenes (robot arm, IK, drone swarm) are planned.
 [Run the headless replay example](sample_bundle/README.md).
 
 Milestone 1A adds provisional data contracts, GUI-independent dataclasses and protocols, and contract tests using NumPy. The definitions describe interfaces and array layouts without runtime bundle validation. Human and research-team review is pending.
@@ -50,7 +53,24 @@ uv run trajdemo
 uv run pytest
 ```
 
-`uv sync` creates the local `.venv` and installs the editable package and its test dependency. The `trajdemo` command prints the Phase 0 status and exits. Pytest verifies that the planned subpackages are importable and that the placeholder entry point runs.
+`uv sync` creates the local `.venv` and installs the editable package and its
+test dependencies. The `trajdemo` command prints the Phase 0 status and exits.
+Pytest verifies the core contracts and the headless UI smoke tests.
+
+### Run the desktop UI
+
+Generate a synthetic replay bundle, then launch the window against it:
+
+```sh
+uv run python -m trajdemo.bundle.synthetic demo_bundle
+uv run python -m trajdemo.ui.main_window demo_bundle
+```
+
+The window loads the first replayable trial/model pair. Play, Pause, Restart,
+Step, the seek slider, and the speed selector drive the existing
+`PlaybackController`; the EEG panel and 3D point scene update from the
+`ReplayPayloadAdapter` frames on the GUI timer. The UI smoke tests run headless
+with `QT_QPA_PLATFORM=offscreen`.
 
 `pyproject.toml` defines the package metadata, build configuration, command, and test settings. With the `src/` layout, `trajdemo` is imported through the installed package. Editable installation makes source edits available immediately.
 

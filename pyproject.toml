@@ -8,13 +8,21 @@ version = "0.1.0"
 description = "Desktop demo for EEG-based 3D wrist trajectory decoding"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
-dependencies = ["numpy>=1.26.4,<3"]
+dependencies = [
+    "numpy>=1.26.4,<3",
+    "pyopengl>=3.1.10",
+    "pyqtgraph>=0.14.0",
+    "pyside6>=6.12.1",
+]
 
 [project.scripts]
 trajdemo = "trajdemo.app:main"
 
 [dependency-groups]
-dev = ["pytest>=8.3"]
+dev = [
+    "pytest>=8.3",
+    "pytest-qt>=4.5.0",
+]
 
 [tool.setuptools.packages.find]
 where = ["src"]

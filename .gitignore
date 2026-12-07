@@ -158,6 +158,9 @@ venv/
 ENV/
 env.bak/
 venv.bak/
+.uv-cache/
+.uv-python/
+.uv-tools/
 
 # Conda environments
 conda-meta/
@@ -232,6 +235,7 @@ __marimo__/
 /datasets/
 /demo_bundle/
 /demo_bundles/
+/demo_bundle_ui/
 /models/
 *.mat
 *.edf
