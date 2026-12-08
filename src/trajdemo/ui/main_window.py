@@ -21,7 +21,8 @@ from PySide6.QtWidgets import (
 from trajdemo.bundle.loader import BundleError, BundleLoader
 from trajdemo.bundle.schema import BundleMetadata, ModelMetadata, TrialData
 from trajdemo.playback.controller import PlaybackController
-from trajdemo.scene.point_scene import PointScene3D
+from trajdemo.scene.drone_swarm import DroneSwarmScene
+from trajdemo.scene.palette import PRED_HEX, TRUE_HEX
 from trajdemo.scene.robot_arm import RobotArmScene
 from trajdemo.ui.eeg_panel import EEGPanel
 from trajdemo.ui.replay_payloads import ReplayPayloadAdapter
@@ -53,18 +54,31 @@ class MainWindow(QMainWindow):
         self.state_panel = StatePanel()
         self._scenes = {
             "robot_arm": RobotArmScene(),
-            "drone_swarm": PointScene3D(),
+            "drone_swarm": DroneSwarmScene(),
         }
         self.scene = self._scenes["robot_arm"]
         self.scene.widget.setObjectName("scene_view")
+        self.scene.widget.setMinimumSize(420, 320)
+
+        self.legend = QLabel(
+            f"<span style='color:{TRUE_HEX}'>\u25cf</span> ground truth"
+            f"&nbsp;&nbsp;&nbsp;"
+            f"<span style='color:{PRED_HEX}'>\u25cf</span> prediction"
+        )
+        self.legend.setObjectName("legend")
+        self.legend.setTextFormat(Qt.TextFormat.RichText)
 
         self._splitter = QSplitter(Qt.Orientation.Horizontal)
         self._splitter.addWidget(self.eeg_panel.widget)
         self._splitter.addWidget(self.scene.widget)
+        self._splitter.setStretchFactor(0, 3)
+        self._splitter.setStretchFactor(1, 2)
+        self._splitter.setSizes([640, 540])
 
         central = QWidget()
         layout = QVBoxLayout(central)
         layout.addWidget(self.transport.widget)
+        layout.addWidget(self.legend)
         layout.addWidget(self._splitter, stretch=1)
         layout.addWidget(self.state_panel.widget)
         self.setCentralWidget(central)
@@ -200,6 +214,8 @@ class MainWindow(QMainWindow):
         index = self._splitter.indexOf(self.scene.widget)
         self._splitter.replaceWidget(index, scene.widget)
         scene.widget.setObjectName("scene_view")
+        scene.widget.setMinimumSize(420, 320)
+        self._splitter.setSizes([640, 540])
         self.scene = scene
         self._refresh()
 
@@ -249,7 +265,7 @@ def main(argv: list[str] | None = None) -> int:
         window.load_bundle(args.bundle)
     else:
         window.statusBar().showMessage(f"bundle not found: {args.bundle}", 0)
-    window.resize(1280, 800)
+    window.resize(1180, 740)
     window.show()
     return app.exec()
 

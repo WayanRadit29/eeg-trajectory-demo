@@ -6,6 +6,7 @@ from PySide6.QtWidgets import QWidget
 
 from trajdemo.bundle.synthetic import MODEL_ID, TRIAL_ID, generate_bundle
 from trajdemo.playback.interface import PlaybackSnapshot
+from trajdemo.scene.drone_swarm import DroneSwarmScene
 from trajdemo.ui.main_window import MainWindow
 from trajdemo.ui.transport_bar import TransportBar
 
@@ -30,7 +31,7 @@ def window(qtbot, tmp_path):
 
 
 def test_main_window_shows_four_areas(window):
-    for name in ("transport_bar", "eeg_panel", "scene_view", "state_panel"):
+    for name in ("transport_bar", "eeg_panel", "scene_view", "state_panel", "legend"):
         assert window.findChild(QWidget, name) is not None, name
 
 
@@ -81,3 +82,15 @@ def test_window_integrates_core_and_advances(window):
     window._controller.advance(1.0)
     window._refresh()
     assert window._adapter.snapshot.current_sample == 120
+
+
+def test_scene_switch_keeps_playback_sync(window):
+    window._on_scene("drone_swarm")
+    assert isinstance(window.scene, DroneSwarmScene)
+    window._on_step()
+    assert window.scene.sample_index == 19
+    window._on_seek(60)
+    assert window.scene.sample_index == 59
+    window._on_scene("robot_arm")
+    assert window.scene.sample_index == 59
+    assert window.scene.widget.objectName() == "scene_view"
