@@ -8,6 +8,10 @@ Rules marked **Spec** come from the technical concept. Rules marked **Provisiona
 resolve details for development. **Confirm** identifies an open research decision.
 The Python declarations describe these rules but perform no runtime validation.
 
+The [research replay extension](research-replay.md) covers the corrected research
+archive. It retains M1A cursor and patch timing, with additional provenance,
+cropped source history, and replay-only model metadata.
+
 ## Files and ownership
 
 ```text
