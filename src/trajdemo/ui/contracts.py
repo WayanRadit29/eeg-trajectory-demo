@@ -4,8 +4,8 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from trajdemo.bundle.schema import BundleMetadata, EventMarker, FloatArray, TrialMetadata
-from trajdemo.inference.session import StepOutput
 from trajdemo.playback.interface import PlaybackSnapshot
+from trajdemo.scene.base import SceneFrame
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -51,16 +51,12 @@ class TransportBar(Protocol):
 
 
 class StatePanel(Protocol):
-    """Receives only completed, display-eligible patch summaries."""
+    """Displays playback context and values from the matching scene sample."""
 
     def set_bundle(self, metadata: BundleMetadata) -> None:
-        """Set phase-class labels, units, and available model metadata."""
+        """Set source labels, sample rate, patch size, and decoder labels."""
         ...
 
-    def reset(self, trial_meta: TrialMetadata) -> None:
-        """Clear plots and metrics on trial or generation changes."""
-        ...
-
-    def update(self, output: StepOutput) -> None:
-        """Append one eligible patch summary, hiding unsupported auxiliary fields."""
+    def update(self, trial: TrialMetadata, snapshot: PlaybackSnapshot, frame: SceneFrame | None) -> None:
+        """Replace displayed values with the current replay state."""
         ...

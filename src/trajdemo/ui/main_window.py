@@ -45,8 +45,6 @@ class MainWindow(QMainWindow):
         self._metadata: BundleMetadata | None = None
         self._trial: TrialData | None = None
         self._adapter: ReplayPayloadAdapter | None = None
-        self._generation = -1
-        self._patch_index = 0
         self._elapsed = QElapsedTimer()
 
         self.transport = TransportBar()
@@ -128,8 +126,6 @@ class MainWindow(QMainWindow):
         self._controller.load_trial(trial, model, "replay")
         self._trial = trial
         self._adapter = ReplayPayloadAdapter(self._metadata, self._controller)
-        self._generation = -1
-        self._patch_index = 0
         self.scene.reset()
         self._elapsed.restart()
         self._refresh()
@@ -235,19 +231,10 @@ class MainWindow(QMainWindow):
         snapshot = adapter.snapshot
         self.transport.update(snapshot)
 
-        if snapshot.generation != self._generation:
-            self._generation = snapshot.generation
-            self._patch_index = 0
-            self.state_panel.reset(self._trial.meta)
-
-        outputs = adapter.step_outputs(self._patch_index)
-        for output in outputs:
-            self.state_panel.update(output)
-        self._patch_index += len(outputs)
-
         self.eeg_panel.update(adapter.eeg_frame())
 
         frame = adapter.scene_frame()
+        self.state_panel.update(self._trial.meta, snapshot, frame)
         if frame is None:
             self.scene.reset()
         else:
