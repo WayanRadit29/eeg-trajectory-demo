@@ -7,12 +7,14 @@ protocol's `update(frame)` distinct from the QWidget slot of the same name.
 import numpy as np
 import pyqtgraph as pg
 from PySide6.QtCore import QObject, Qt
-from PySide6.QtWidgets import QVBoxLayout, QWidget
+from PySide6.QtGui import QFont
+from PySide6.QtWidgets import QHBoxLayout, QScrollBar, QVBoxLayout, QWidget
 
 from trajdemo.ui.contracts import EEGFrame
 
 # Dataset display units are microvolts; this spacing keeps stacked traces apart.
 CHANNEL_SPACING_UV = 80.0
+VISIBLE_CHANNELS = 12
 
 
 class EEGPanel(QObject):
@@ -33,10 +35,19 @@ class EEGPanel(QObject):
             axis = self._plot.getAxis(name)
             axis.setPen(axis_pen)
             axis.setTextPen(pg.mkPen((200, 210, 225)))
+        self._plot.getAxis("left").setTickFont(QFont("Sans", 10))
+
+        self._scroll = QScrollBar(Qt.Orientation.Vertical)
+        self._scroll.setObjectName("eeg_channel_scroll")
+        self._scroll.setSingleStep(1)
+        self._scroll.setPageStep(VISIBLE_CHANNELS)
 
         layout = QVBoxLayout(self.widget)
         layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(self._plot)
+        row = QHBoxLayout()
+        row.addWidget(self._plot)
+        row.addWidget(self._scroll)
+        layout.addLayout(row)
 
         self._cursor = pg.InfiniteLine(angle=90, movable=False, pen=pg.mkPen((230, 235, 245), width=1))
         self._region = pg.LinearRegionItem(brush=pg.mkBrush(80, 160, 255, 55), movable=False)
@@ -51,6 +62,8 @@ class EEGPanel(QObject):
 
         data = frame.eeg_display
         samples = data.shape[1]
+        rows = data.shape[0]
+        self._scroll.setMaximum(max(0, rows - VISIBLE_CHANNELS))
         if samples == 0:
             self._cursor.setPos(0.0)
             self._region.setRegion((0.0, 0.0))
@@ -59,9 +72,10 @@ class EEGPanel(QObject):
 
         start = frame.start_sample
         time = (start + np.arange(samples)) / frame.fs
-        rows = data.shape[0]
+        first = min(self._scroll.value(), max(0, rows - VISIBLE_CHANNELS))
+        last = min(rows, first + VISIBLE_CHANNELS)
         ticks = []
-        for index in range(rows):
+        for index in range(first, last):
             offset = (rows - 1 - index) * CHANNEL_SPACING_UV
             plot.plot(time, data[index] + offset, pen=pg.mkPen((150, 205, 255), width=1))
             ticks.append((offset, frame.channels[index]))
@@ -85,6 +99,11 @@ class EEGPanel(QObject):
             self._region.setRegion((0.0, 0.0))
 
         self._cursor.setPos(frame.current_sample / frame.fs)
+        # Fixed span keeps channel spacing constant even when amplitudes grow.
+        top = (rows - 1 - first) * CHANNEL_SPACING_UV
+        bottom = (rows - 1 - first - VISIBLE_CHANNELS + 1) * CHANNEL_SPACING_UV
+        pad = CHANNEL_SPACING_UV * 0.5
+        plot.setYRange(bottom - pad, top + pad, padding=0)
         plot.setXRange(start / frame.fs, max(1.0 / frame.fs, frame.current_sample / frame.fs))
 
     def clear(self) -> None:

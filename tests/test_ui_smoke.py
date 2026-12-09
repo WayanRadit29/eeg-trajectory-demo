@@ -1,5 +1,8 @@
 """Headless UI smoke tests: layout, transport signals, and core integration."""
 
+from dataclasses import replace
+
+import numpy as np
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QWidget
@@ -7,6 +10,8 @@ from PySide6.QtWidgets import QWidget
 from trajdemo.bundle.synthetic import MODEL_ID, TRIAL_ID, generate_bundle
 from trajdemo.playback.interface import PlaybackSnapshot
 from trajdemo.scene.drone_swarm import DroneSwarmScene
+from trajdemo.ui.contracts import EEGFrame
+from trajdemo.ui.eeg_panel import EEGPanel
 from trajdemo.ui.main_window import MainWindow
 from trajdemo.ui.transport_bar import TransportBar
 
@@ -94,3 +99,23 @@ def test_scene_switch_keeps_playback_sync(window):
     window._on_scene("robot_arm")
     assert window.scene.sample_index == 59
     assert window.scene.widget.objectName() == "scene_view"
+
+
+def test_eeg_panel_keeps_channel_spacing_when_amplitude_grows(qtbot):
+    panel = EEGPanel()
+    qtbot.addWidget(panel.widget)
+    frame = EEGFrame(
+        start_sample=0, stop_sample=20, current_sample=20, fs=100,
+        channels=tuple(f"ch{i}" for i in range(32)), ocular_channels=(), ocular_units="",
+        eeg_display=np.zeros((32, 20)), ocular_model=np.zeros((2, 20)), events=(),
+    )
+    panel.update(frame)
+    before = tuple(panel._plot.getPlotItem().viewRange()[1])
+    panel.update(replace(frame, eeg_display=np.full((32, 20), 800.0)))
+    assert tuple(panel._plot.getPlotItem().viewRange()[1]) == before
+    assert panel._scroll.maximum() == 20
+
+    panel._scroll.setValue(20)
+    panel.update(replace(frame, eeg_display=np.zeros((32, 20))))
+    labels = [str(label) for _, strings in panel._plot.getAxis("left")._tickLevels for label in strings]
+    assert "ch31" in labels
