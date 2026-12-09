@@ -31,11 +31,11 @@ SNAP_SAMPLES = 25  # seeking further than this snaps instead of gliding
 MAX_TRAIL = 600
 
 _ROTOR_OFFSETS = np.array(
-    [[0.085, 0.085, 0.018], [0.085, -0.085, 0.018],
-     [-0.085, -0.085, 0.018], [-0.085, 0.085, 0.018]],
+    [[0.055, 0.055, 0.012], [0.055, -0.055, 0.012],
+     [-0.055, -0.055, 0.012], [-0.055, 0.055, 0.012]],
     dtype=np.float64,
 )
-_ROTOR_SCALE = np.array([0.030, 0.030, 0.004], dtype=np.float64)
+_ROTOR_SCALE = np.array([0.019, 0.019, 0.003], dtype=np.float64)
 
 
 def _formation_offsets(count: int = DRONE_COUNT, radius: float = RING_RADIUS) -> np.ndarray:
@@ -49,10 +49,10 @@ def _formation_offsets(count: int = DRONE_COUNT, radius: float = RING_RADIUS) ->
 
 def _drone_mesh() -> gl.MeshData:
     """Body, arms, and motor pods merged into one mesh."""
-    parts = [box((0.0, 0.0, 0.0), (0.09, 0.06, 0.022))]
+    parts = [box((0.0, 0.0, 0.0), (0.058, 0.039, 0.014))]
     for offset in _ROTOR_OFFSETS:
-        parts.append(cylinder_between((0.0, 0.0, 0.004), offset - (0.0, 0.0, 0.014), 0.007, cols=8))
-        parts.append(sphere(offset - (0.0, 0.0, 0.014), 0.012, rows=6, cols=10))
+        parts.append(cylinder_between((0.0, 0.0, 0.003), offset - (0.0, 0.0, 0.009), 0.0045, cols=8))
+        parts.append(sphere(offset - (0.0, 0.0, 0.009), 0.008, rows=6, cols=10))
     return merge(*parts)
 
 
@@ -101,7 +101,7 @@ class DroneSwarmScene:
 
         self.widget = gl.GLViewWidget()
         self.widget.setBackgroundColor(BACKGROUND)
-        self.widget.setCameraPosition(distance=0.75, elevation=22, azimuth=-60)
+        self.widget.setCameraPosition(distance=1.0, elevation=22, azimuth=-60)
         grid = gl.GLGridItem()
         grid.setSize(x=0.6, y=0.6)
         grid.setSpacing(x=0.05, y=0.05)
@@ -110,10 +110,10 @@ class DroneSwarmScene:
         mesh = _drone_mesh()
         rotor_mesh = unit_sphere(rows=6, cols=12)
         self._drones = [_Drone(self.widget, mesh, rotor_mesh) for _ in self._offsets]
-        self._true_line = gl.GLLinePlotItem(color=TRUE_COLOR, width=2, mode="line_strip", antialias=True)
-        self._pred_line = gl.GLLinePlotItem(color=PRED_COLOR, width=2, mode="line_strip", antialias=True)
-        self._true_point = gl.GLScatterPlotItem(color=TRUE_COLOR, size=10)
-        self._pred_point = gl.GLScatterPlotItem(color=PRED_COLOR, size=10)
+        self._true_line = gl.GLLinePlotItem(color=TRUE_COLOR, width=3, mode="line_strip", antialias=True)
+        self._pred_line = gl.GLLinePlotItem(color=PRED_COLOR, width=3, mode="line_strip", antialias=True)
+        self._true_point = gl.GLScatterPlotItem(color=TRUE_COLOR, size=12)
+        self._pred_point = gl.GLScatterPlotItem(color=PRED_COLOR, size=12)
         for item in (self._true_line, self._pred_line, self._true_point, self._pred_point):
             self.widget.addItem(item)
         self.reset()
