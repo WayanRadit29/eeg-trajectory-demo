@@ -117,5 +117,6 @@ def test_eeg_panel_keeps_channel_spacing_when_amplitude_grows(qtbot):
 
     panel._scroll.setValue(20)
     panel.update(replace(frame, eeg_display=np.zeros((32, 20))))
-    labels = [str(label) for _, strings in panel._plot.getAxis("left")._tickLevels for label in strings]
+    levels = panel._plot.getAxis("left")._tickLevels
+    labels = [str(pair[1]) for level in levels for pair in level]
     assert "ch31" in labels
