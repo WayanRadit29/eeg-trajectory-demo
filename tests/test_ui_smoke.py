@@ -1,8 +1,11 @@
 """Headless UI smoke tests: layout, transport signals, and core integration."""
 
+from dataclasses import replace
+
+import numpy as np
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QLabel, QWidget
 
 from trajdemo.bundle.synthetic import MODEL_ID, TRIAL_ID, generate_bundle
 from trajdemo.playback.interface import PlaybackSnapshot
@@ -94,3 +97,80 @@ def test_scene_switch_keeps_playback_sync(window):
     window._on_scene("robot_arm")
     assert window.scene.sample_index == 59
     assert window.scene.widget.objectName() == "scene_view"
+
+
+def dashboard(window, key):
+    return window.state_panel.widget.findChild(QLabel, f"state_{key}").text()
+
+
+def test_dashboard_availability_and_same_sample_error(window):
+    assert dashboard(window, "summary") == "Synthetic Replay"
+    assert dashboard(window, "trial") == f"SYN / {TRIAL_ID}"
+    assert dashboard(window, "sampling") == "100 Hz  ·  200 ms/patch"
+    for key in ("target", "truth", "prediction", "error", "phase", "sigma"):
+        assert dashboard(window, key) == "N/A"
+    window._on_seek(19)
+    assert dashboard(window, "target") == "18"
+    assert dashboard(window, "truth") != "N/A"
+    assert dashboard(window, "availability") == "Unavailable"
+    assert dashboard(window, "prediction") == "N/A"
+
+    trial = window._trial
+    truth = trial.true_xyz.copy()
+    truth[19], truth[24] = [0.10, -0.20, 0.30], [0.5, 0.5, 0.5]
+    stored = trial.predictions[MODEL_ID]
+    predicted = stored.pred_xyz.copy()
+    predicted[19] = [0.13, -0.16, 0.30]
+    trial = replace(trial, true_xyz=truth, predictions={MODEL_ID: replace(stored, pred_xyz=predicted)})
+    window._load_pair(trial, window._metadata.models[0])
+    window._on_seek(25)
+    assert dashboard(window, "playback") == "24  ·  0.250 s"
+    assert "samples 20–39" in dashboard(window, "patch")
+    assert dashboard(window, "target") == "19 (held)"
+    assert dashboard(window, "truth") == "10.00  /  -20.00  /  30.00"
+    assert dashboard(window, "prediction") == "13.00  /  -16.00  /  30.00"
+    assert dashboard(window, "error") == "5.00"
+    assert dashboard(window, "phase") == dashboard(window, "sigma") == "N/A"
+
+
+def test_dashboard_auxiliaries_and_generation_changes(window):
+    metadata = replace(window._metadata, synthetic=False)
+    model = metadata.models[0]
+    other_model = replace(model, id="direct", label="Direct")
+    metadata = replace(metadata, models=(model, other_model))
+    window._metadata = metadata
+    window.state_panel.set_bundle(metadata)
+
+    trial = window._trial
+    stored = trial.predictions[MODEL_ID]
+    phase = np.full(20, np.nan, np.float32)
+    phase[0] = 0.125
+    sigma = np.full_like(trial.true_xyz, np.nan)
+    sigma[19] = [0.01, 0.02, 0.03]
+    primary = replace(stored, phase=phase, sigma_xyz=sigma)
+    trial = replace(trial, predictions={MODEL_ID: primary, other_model.id: stored})
+    window._load_pair(trial, model)
+
+    window._on_step()
+    assert dashboard(window, "summary") == "Research Replay"
+    assert dashboard(window, "phase") == "0.125"
+    assert dashboard(window, "sigma") == "1.00  /  2.00  /  3.00"
+    window._on_seek(40)
+    assert dashboard(window, "availability") == "Available"
+    assert dashboard(window, "phase") == dashboard(window, "sigma") == "N/A"
+    window._on_seek(20)
+    assert dashboard(window, "phase") == "0.125"
+    window._on_restart()
+    assert dashboard(window, "truth") == dashboard(window, "phase") == dashboard(window, "sigma") == "N/A"
+
+    window._on_step()
+    window._on_model(other_model.id)
+    assert dashboard(window, "model") == "Direct"
+    assert dashboard(window, "prediction") == dashboard(window, "phase") == "N/A"
+    window._on_step()
+    assert dashboard(window, "availability") == "Available"
+    assert dashboard(window, "phase") == dashboard(window, "sigma") == "N/A"
+    new_trial = replace(trial, meta=replace(trial.meta, id="new_trial", subject="P2", fold_test_subject="P2"))
+    window._load_pair(new_trial, replace(model, trained_fold="P2"))
+    assert dashboard(window, "trial") == "P2 / new_trial"
+    assert dashboard(window, "target") == dashboard(window, "prediction") == dashboard(window, "error") == "N/A"
