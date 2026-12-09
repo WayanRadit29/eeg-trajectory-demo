@@ -52,6 +52,8 @@ def test_robot_arm_uses_solid_geometry_and_shows_prediction(qtbot):
     scene.update(_frame(6, [0.06, 0.01, 0.05], [0.05, 0.02, 0.04]))
     assert scene._true_arm.upper.visible()
     assert scene._pred_arm.upper.visible()
+    assert scene._true_arm.upper.opts["glOptions"] == "translucent"
+    assert scene._pred_arm.upper.opts["glOptions"] == "opaque"
     scene.update(_frame(7, [0.06, 0.01, 0.05]))
     assert not scene._pred_arm.upper.visible()
 

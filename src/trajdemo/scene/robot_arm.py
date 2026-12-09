@@ -1,9 +1,9 @@
-"""Solid two-link robot arm scene tracking ground truth and prediction targets.
+"""Two-link robot arm scene tracking ground truth and prediction targets.
 
 Implements the shared Scene protocol. Links are cylinders, joints are spheres, and
 the shared base is a stacked cylinder. The existing two_link_ik solver places the
-elbow and effector; ground truth and prediction use separate arm instances so both
-are visible synchronously, with matching colour trails. Geometry is Z-up.
+elbow and effector; the ground-truth arm is a translucent wireframe ghost and the
+prediction arm is solid, with matching colour trails. Geometry is Z-up.
 """
 
 import math
@@ -59,12 +59,18 @@ def _sphere_transform(center: np.ndarray, radius: float) -> Transform3D:
 class _Arm:
     """Cylinder links, sphere joints, and effector for one two-link arm."""
 
-    def __init__(self, widget: gl.GLViewWidget, color: tuple[float, float, float, float]) -> None:
-        self.upper = gl.GLMeshItem(meshdata=unit_cylinder(), color=color, shader="shaded", smooth=True)
-        self.forearm = gl.GLMeshItem(meshdata=unit_cylinder(), color=color, shader="shaded", smooth=True)
-        self.shoulder = gl.GLMeshItem(meshdata=unit_sphere(), color=color, shader="shaded", smooth=True)
-        self.elbow = gl.GLMeshItem(meshdata=unit_sphere(), color=color, shader="shaded", smooth=True)
-        self.effector = gl.GLMeshItem(meshdata=unit_sphere(), color=color, shader="shaded", smooth=True)
+    def __init__(
+        self, widget: gl.GLViewWidget, color: tuple[float, float, float, float], *, ghost: bool = False
+    ) -> None:
+        options = {"shader": "shaded", "smooth": True}
+        if ghost:
+            options.update(glOptions="translucent", drawEdges=True, edgeColor=(*color[:3], 0.4))
+            color = (*color[:3], 0.25)
+        self.upper = gl.GLMeshItem(meshdata=unit_cylinder(), color=color, **options)
+        self.forearm = gl.GLMeshItem(meshdata=unit_cylinder(), color=color, **options)
+        self.shoulder = gl.GLMeshItem(meshdata=unit_sphere(), color=color, **options)
+        self.elbow = gl.GLMeshItem(meshdata=unit_sphere(), color=color, **options)
+        self.effector = gl.GLMeshItem(meshdata=unit_sphere(), color=color, **options)
         for item in (self.upper, self.forearm, self.shoulder, self.elbow, self.effector):
             widget.addItem(item)
         self.hide()
@@ -90,7 +96,7 @@ class _Arm:
 
 
 class RobotArmScene:
-    """Scene protocol implementation with two solid arms and a shared base."""
+    """Scene protocol implementation with a ghost arm, a solid arm, and a shared base."""
 
     def __init__(
         self, *, scale: float = 1.0, l1: float = UPPER_LENGTH, l2: float = FOREARM_LENGTH
@@ -124,9 +130,9 @@ class RobotArmScene:
         self.widget.addItem(base_plate)
         self.widget.addItem(base_column)
 
-        self._true_arm = _Arm(self.widget, TRUE_COLOR)
+        self._true_arm = _Arm(self.widget, TRUE_COLOR, ghost=True)
         self._pred_arm = _Arm(self.widget, PRED_COLOR)
-        self._true_line = gl.GLLinePlotItem(color=TRUE_COLOR, width=2, mode="line_strip", antialias=True)
+        self._true_line = gl.GLLinePlotItem(color=TRUE_COLOR, width=1, mode="line_strip", antialias=True)
         self._pred_line = gl.GLLinePlotItem(color=PRED_COLOR, width=2, mode="line_strip", antialias=True)
         self._true_point = gl.GLScatterPlotItem(color=TRUE_COLOR, size=10)
         self._pred_point = gl.GLScatterPlotItem(color=PRED_COLOR, size=10)
