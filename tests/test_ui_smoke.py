@@ -3,6 +3,9 @@
 from dataclasses import replace
 
 import numpy as np
+from dataclasses import replace
+
+import numpy as np
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel, QWidget
@@ -10,6 +13,8 @@ from PySide6.QtWidgets import QLabel, QWidget
 from trajdemo.bundle.synthetic import MODEL_ID, TRIAL_ID, generate_bundle
 from trajdemo.playback.interface import PlaybackSnapshot
 from trajdemo.scene.drone_swarm import DroneSwarmScene
+from trajdemo.ui.contracts import EEGFrame
+from trajdemo.ui.eeg_panel import EEGPanel
 from trajdemo.ui.main_window import MainWindow
 from trajdemo.ui.transport_bar import TransportBar
 
@@ -174,3 +179,24 @@ def test_dashboard_auxiliaries_and_generation_changes(window):
     window._load_pair(new_trial, replace(model, trained_fold="P2"))
     assert dashboard(window, "trial") == "P2 / new_trial"
     assert dashboard(window, "target") == dashboard(window, "prediction") == dashboard(window, "error") == "N/A"
+
+
+def test_eeg_panel_keeps_channel_spacing_when_amplitude_grows(qtbot):
+    panel = EEGPanel()
+    qtbot.addWidget(panel.widget)
+    frame = EEGFrame(
+        start_sample=0, stop_sample=20, current_sample=20, fs=100,
+        channels=tuple(f"ch{i}" for i in range(32)), ocular_channels=(), ocular_units="",
+        eeg_display=np.zeros((32, 20)), ocular_model=np.zeros((2, 20)), events=(),
+    )
+    panel.update(frame)
+    before = tuple(panel._plot.getPlotItem().viewRange()[1])
+    panel.update(replace(frame, eeg_display=np.full((32, 20), 800.0)))
+    assert tuple(panel._plot.getPlotItem().viewRange()[1]) == before
+    assert panel._scroll.maximum() == 20
+
+    panel._scroll.setValue(20)
+    panel.update(replace(frame, eeg_display=np.zeros((32, 20))))
+    levels = panel._plot.getAxis("left")._tickLevels
+    labels = [str(pair[1]) for level in levels for pair in level]
+    assert "ch31" in labels
