@@ -176,7 +176,7 @@ the controller and must avoid emitting new requests merely from programmatic upd
 | `Scene.update(SceneFrame)` | One dataset-coordinate target, `(3,)` true position, optional `(3,)` prediction and sigma, optional phase/probabilities, reached events, and the target's sample index. | Adapter owns time eligibility; scene owns geometry, trails, camera, and animation. |
 | `RobotArmScene` | The same `SceneFrame` or `set_target` arguments. | Scene owns IK and object animation. |
 | `DroneSwarmScene` | The same `SceneFrame` or `set_target` arguments. | Scene owns formation and dynamics. |
-| `StatePanel` | `set_bundle(BundleMetadata)` supplies class labels, units, and models; `update(StepOutput)` supplies completed, eligible outputs. | Adapter supplies filtered outputs; panel owns plots and display history. `reset(trial_meta)` clears them on every generation change. |
+| `StatePanel` | `set_bundle(BundleMetadata)` supplies source, sample rate, and decoder labels. `update(trial, snapshot, frame)` uses the same eligible `SceneFrame` as the 3D view. | The dashboard replaces all displayed values on every refresh. Held trajectory samples are labeled separately from the playback cursor. |
 
 **Provisional EEG slices.** `EEGFrame` uses `[start_sample,stop_sample)` with
 `N=stop_sample-start_sample` and `stop_sample <= current_sample <= T`. The cursor
